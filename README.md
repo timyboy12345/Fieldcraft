@@ -1,4 +1,4 @@
-# Fieldcraft — Tabletop Terrain Studio
+# Fieldcraft
 
 Fieldcraft is an offline-first terrain maker for tabletop RPG sessions. Terrain generation runs in the browser. Maps are saved in browser storage by default; optionally connect a Supabase project to sync them between signed-in devices.
 
