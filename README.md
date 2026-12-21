@@ -1,35 +1,49 @@
 # Fieldcraft
 
-Fieldcraft is an offline-first terrain maker for tabletop RPG sessions. Terrain generation runs in the browser. Maps are saved in browser storage by default; optionally connect a Supabase project to sync them between signed-in devices.
+Fieldcraft is an offline-first tabletop terrain maker built as a Next.js app and exported as a static site for Firebase Hosting. Terrain generation runs in the browser. Maps are saved in IndexedDB by default; optional Supabase sync lets signed-in users access private maps across devices.
 
 ## Run locally
 
-Open `index.html` in a modern browser. Enter a terrain description, optionally sketch rivers, paths, walls, and landmarks, then select **Generate terrain**. The procedural generator supports woodland, desert, alpine, swamp, volcanic, coast, and stone/dungeon styles. **Export PNG** downloads a full-resolution image.
+Install dependencies and start the Next.js development server:
 
-Local saves use the browser's IndexedDB. Connect Supabase in `supabase-config.js`, then sign in or create an account in the app to sync saves. Signed-in saves are cached locally as well as uploaded to private Supabase Storage.
+```sh
+npm install
+npm run dev
+```
 
-## Connect Supabase
+Open the local URL printed by Next.js. Describe a terrain, optionally sketch rivers, paths, walls, and landmarks, then select **Generate terrain**. The procedural generator supports woodland, desert, alpine, swamp, volcanic, coast, and stone/dungeon styles. **Export PNG** downloads a full-resolution image.
 
-1. Create a Supabase project and run [`supabase/setup.sql`](supabase/setup.sql) in its SQL Editor. It creates the private map-image bucket, the public static-site bucket, the map metadata table, and per-user row/storage policies.
-2. In Project Settings → API, copy the **Project URL** and the **publishable (anon) key** into `supabase-config.js`.
-3. Enable Email authentication in Supabase Auth settings. For email confirmation, add the app's hosted URL to the allowed redirect URLs.
-4. Serve the app over HTTP(S), sign in, and use **Save**. Saved images go to the private `fieldcraft-maps` bucket; each account can access only its own maps.
+## Deploy to Firebase Hosting
 
-The browser intentionally uses only the public publishable/anon key. **Never put a service-role key in `supabase-config.js` or any browser code.** Keep Row Level Security enabled and use the supplied policies.
+The production build uses Next.js static export and writes the deployable site to `out/`. Firebase Hosting serves that directory; no server or Firebase project ID is needed in the repository.
 
-Example config values look like `https://your-project-ref.supabase.co` and `sb_publishable_…`. Configured cloud mode loads Supabase JS from esm.sh; it needs an internet connection. Local generation and browser saves continue to work if cloud sync is not configured or unavailable.
+1. Create a Firebase project and install the Firebase CLI (`npm install -g firebase-tools`).
+2. Authenticate and select the project:
 
-## Host the app with Supabase Storage
+   ```sh
+   firebase login
+   firebase use --add
+   ```
 
-Supabase is not a Git repository host. Keep Git for source history, and publish the static app files through Supabase Storage:
+3. Build and deploy:
 
-1. Run the setup SQL above; it creates a public `fieldcraft-site` bucket.
-2. Configure `supabase-config.js` with the project URL and publishable key.
-3. Upload `index.html`, `styles.css`, `app.js`, `supabase-config.js`, and `favicon.svg` to the root of `fieldcraft-site`. Preserve the filenames and set their normal HTML, CSS, JavaScript, and SVG content types.
-4. Open `https://<project-ref>.supabase.co/storage/v1/object/public/fieldcraft-site/index.html`.
-5. Add that URL to Supabase Auth's allowed redirect URLs if email confirmation is enabled.
+   ```sh
+   npm run build
+   firebase deploy --only hosting
+   ```
 
-The site bucket is public because browsers need to fetch the app files. Terrain images are stored separately in the private `fieldcraft-maps` bucket. This is static-file hosting, not Git-based deployment or server-side rendering.
+The Hosting configuration is in `firebase.json`. Rebuild after app changes before deploying.
+
+## Optional Supabase sync
+
+Local generation and browser saves work without Supabase. To enable account sign-in and private cloud saves:
+
+1. Create a Supabase project and run [`supabase/setup.sql`](supabase/setup.sql) in its SQL Editor.
+2. In Project Settings → API, copy the **Project URL** and **publishable (anon) key** into `public/supabase-config.js`.
+3. Enable Email authentication in Supabase Auth settings. For email confirmation, add your Firebase Hosting URL to the allowed redirect URLs.
+4. Rebuild and deploy the app. Sign in and use **Save** to sync maps to private Supabase Storage.
+
+Only the public publishable/anon key belongs in browser code. **Never put a service-role key in `public/supabase-config.js` or any client-side file.** Keep Row Level Security enabled and use the supplied policies. Configured cloud mode loads Supabase JS from esm.sh and requires an internet connection.
 
 ## Project with HDMI
 
