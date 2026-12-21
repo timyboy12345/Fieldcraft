@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101411">
-    <link rel="icon" href="data:,">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <title>Fieldcraft — Tabletop Terrain Studio</title>
     <link rel="stylesheet" href="styles.css">
   </head>
@@ -15,7 +15,7 @@
           <span class="brand-mark" aria-hidden="true">✳</span>
           <span>FIELDCRAFT<span class="brand-sub">TABLETOP TERRAIN STUDIO</span></span>
         </a>
-        <div class="header-note"><span class="status-dot"></span> LOCAL WORKSPACE</div>
+        <div class="header-note"><span class="status-dot"></span> <span id="workspace-mode">LOCAL WORKSPACE</span></div>
       </header>
 
       <main class="workspace">
@@ -47,7 +47,30 @@
           </div>
 
           <button class="generate-button" id="generate"><span>✦</span> Generate terrain <kbd>↵</kbd></button>
-          <div class="privacy-note"><span aria-hidden="true">▣</span> Generated on this device. No account or upload.</div>
+          <div class="privacy-note" id="privacy-note"><span aria-hidden="true">▣</span> Generated here. Cloud storage is optional.</div>
+
+          <section class="cloud-panel" aria-labelledby="cloud-title">
+            <div class="cloud-heading">
+              <div><div class="eyebrow">OPTIONAL SYNC</div><h2 id="cloud-title">Supabase cloud</h2></div>
+              <span class="cloud-indicator" id="cloud-indicator">LOCAL</span>
+            </div>
+            <p class="cloud-copy" id="cloud-copy">Maps stay in this browser unless you connect a Supabase project.</p>
+            <div class="cloud-credentials" id="cloud-credentials" hidden>
+              <label class="sr-only" for="cloud-email">Email</label>
+              <input id="cloud-email" type="email" autocomplete="email" placeholder="Email address">
+              <label class="sr-only" for="cloud-password">Password</label>
+              <input id="cloud-password" type="password" autocomplete="current-password" placeholder="Password">
+              <div class="cloud-actions">
+                <button class="button secondary" id="cloud-sign-in">Sign in</button>
+                <button class="button secondary" id="cloud-sign-up">Create account</button>
+              </div>
+            </div>
+            <div class="cloud-account" id="cloud-account" hidden>
+              <span class="cloud-email" id="cloud-user-email"></span>
+              <button class="button secondary" id="cloud-sign-out">Sign out</button>
+            </div>
+            <div class="cloud-status" id="cloud-status" role="status" aria-live="polite">Local saves are ready.</div>
+          </section>
         </aside>
 
         <section class="stage" aria-label="Terrain preview">
@@ -78,7 +101,7 @@
             <button class="library-toggle" id="library-toggle">▤ &nbsp; Saved maps <span id="saved-count">0</span></button>
           </div>
           <section class="library" id="library" hidden>
-            <div class="library-heading"><div><div class="eyebrow">ON THIS DEVICE</div><h3>Your saved maps</h3></div><button id="close-library" class="close-button" aria-label="Close saved maps">×</button></div>
+            <div class="library-heading"><div><div class="eyebrow">LOCAL + CLOUD</div><h3>Your saved maps</h3></div><button id="close-library" class="close-button" aria-label="Close saved maps">×</button></div>
             <div class="saved-list" id="saved-list"></div>
             <div class="library-empty" id="library-empty">Your saved terrains will appear here.</div>
           </section>
@@ -90,6 +113,7 @@
       <div class="project-hint">Press <kbd>ESC</kbd> to return to Fieldcraft</div>
     </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="supabase-config.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

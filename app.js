@@ -8,10 +8,14 @@ const promptField = document.querySelector("#prompt");
 const title = document.querySelector("#map-title");
 const toast = document.querySelector("#toast");
 const DB_NAME = "fieldcraft-terrain";
+const CLOUD_BUCKET = "fieldcraft-maps";
+const cloudConfig = window.FIELDCRAFT_SUPABASE_CONFIG || {};
 let brushColor = "#24352c";
 let drawing = false;
 let erasing = false;
 let generated = false;
+let supabaseClient = null;
+let cloudUser = null;
 let toastTimer;
 let seedCounter = 1;
 
@@ -414,13 +418,142 @@ async function withMapStore(mode, operation) {
   });
 }
 
-async function getMaps() {
+async function getLocalMaps() {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const request = db.transaction("maps", "readonly").objectStore("maps").getAll();
-    request.onsuccess = () => { db.close(); resolve(request.result.sort((a, b) => b.createdAt - a.createdAt)); };
+    request.onsuccess = () => {
+      db.close();
+      resolve(request.result.map((map) => ({ ...map, storage: "local" })).sort((a, b) => b.createdAt - a.createdAt));
+    };
     request.onerror = () => { db.close(); reject(request.error); };
   });
+}
+
+async function getCloudMaps() {
+  const { data, error } = await supabaseClient
+    .from("terrain_maps")
+    .select("id, title, image_path, created_at")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+
+  return Promise.all(data.map(async (map) => {
+    const { data: signedImage, error: signedUrlError } = await supabaseClient
+      .storage.from(CLOUD_BUCKET).createSignedUrl(map.image_path, 3600);
+    if (signedUrlError) throw signedUrlError;
+    return {
+      id: map.id,
+      title: map.title,
+      image: signedImage.signedUrl,
+      imagePath: map.image_path,
+      createdAt: Date.parse(map.created_at),
+      storage: "cloud",
+    };
+  }));
+}
+
+async function getMaps() {
+  const localMaps = await getLocalMaps();
+  if (!cloudUser) return localMaps;
+
+  try {
+    const remoteMaps = await getCloudMaps();
+    const mapsById = new Map(remoteMaps.map((map) => [map.id, map]));
+    for (const map of localMaps) {
+      if (!mapsById.has(map.id)) mapsById.set(map.id, map);
+    }
+    return [...mapsById.values()].sort((a, b) => b.createdAt - a.createdAt);
+  } catch (error) {
+    console.error("Could not read Supabase maps", error);
+    setCloudStatus("Cloud unavailable; showing maps saved in this browser.", true);
+    showToast("Could not load Supabase maps");
+    return localMaps;
+  }
+}
+
+function setCloudStatus(message, isError = false) {
+  const status = document.querySelector("#cloud-status");
+  status.textContent = message;
+  status.classList.toggle("error", isError);
+}
+
+function updateCloudInterface() {
+  const configured = Boolean(supabaseClient);
+  const connected = Boolean(cloudUser);
+  document.querySelector("#workspace-mode").textContent = connected ? "SUPABASE CLOUD" : "LOCAL WORKSPACE";
+  document.querySelector("#privacy-note").innerHTML = connected
+    ? '<span aria-hidden="true">▣</span> Generated here. Saved maps sync to your private Supabase account.'
+    : '<span aria-hidden="true">▣</span> Generated here. Maps stay local unless you sign in.';
+  document.querySelector("#cloud-indicator").textContent = connected ? "CONNECTED" : configured ? "READY" : "LOCAL";
+  document.querySelector("#cloud-indicator").classList.toggle("connected", connected);
+  document.querySelector("#cloud-credentials").hidden = !configured || connected;
+  document.querySelector("#cloud-account").hidden = !connected;
+  document.querySelector("#cloud-user-email").textContent = cloudUser?.email || "Signed in";
+  document.querySelector("#cloud-copy").textContent = connected
+    ? "New saves sync to Supabase and stay cached on this device."
+    : configured
+      ? "Sign in to sync your private maps across devices."
+      : "Maps stay in this browser. Configure Supabase to enable cloud sync.";
+  if (!configured) {
+    setCloudStatus("Add your project URL and publishable key to supabase-config.js.");
+  } else if (connected) {
+    setCloudStatus("Cloud sync is on. Local maps remain available on this browser.");
+  } else {
+    setCloudStatus("Sign in or create an account to use private cloud storage.");
+  }
+}
+
+async function initializeCloud() {
+  if (!cloudConfig.url || !cloudConfig.anonKey) {
+    updateCloudInterface();
+    return;
+  }
+  setCloudStatus("Connecting to Supabase…");
+  try {
+    const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
+    supabaseClient = createClient(cloudConfig.url, cloudConfig.anonKey);
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) throw error;
+    cloudUser = data.session?.user || null;
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+      cloudUser = session?.user || null;
+      updateCloudInterface();
+      refreshLibrary();
+    });
+    updateCloudInterface();
+    await refreshLibrary();
+  } catch (error) {
+    console.error("Could not initialize Supabase", error);
+    setCloudStatus("Could not connect to Supabase. Local saves still work.", true);
+  }
+}
+
+async function saveMapToCloud(map, imageBlob) {
+  const imagePath = `${cloudUser.id}/${map.id}.png`;
+  const { error: uploadError } = await supabaseClient.storage
+    .from(CLOUD_BUCKET)
+    .upload(imagePath, imageBlob, { contentType: "image/png" });
+  if (uploadError) throw uploadError;
+
+  const { error: insertError } = await supabaseClient.from("terrain_maps").insert({
+    id: map.id,
+    owner_id: cloudUser.id,
+    title: map.title,
+    image_path: imagePath,
+    created_at: new Date(map.createdAt).toISOString(),
+  });
+  if (insertError) {
+    const { error: cleanupError } = await supabaseClient.storage.from(CLOUD_BUCKET).remove([imagePath]);
+    if (cleanupError) console.error("Could not clean up an unlinked map image", cleanupError);
+    throw insertError;
+  }
+}
+
+async function deleteCloudMap(map) {
+  const { error: rowError } = await supabaseClient.from("terrain_maps").delete().eq("id", map.id);
+  if (rowError) throw rowError;
+  const { error: imageError } = await supabaseClient.storage.from(CLOUD_BUCKET).remove([map.imagePath]);
+  if (imageError) throw new Error(`Map record deleted, but its image could not be removed: ${imageError.message}`);
 }
 
 async function refreshLibrary() {
@@ -441,6 +574,10 @@ async function refreshLibrary() {
       const label = document.createElement("div");
       label.className = "saved-title";
       label.textContent = map.title;
+      const source = document.createElement("span");
+      source.className = "saved-source";
+      source.textContent = map.storage === "cloud" ? "SUPABASE" : "THIS DEVICE";
+      label.append(document.createElement("br"), source);
       const remove = document.createElement("button");
       remove.className = "delete-map";
       remove.type = "button";
@@ -448,9 +585,15 @@ async function refreshLibrary() {
       remove.setAttribute("aria-label", `Delete ${map.title}`);
       remove.addEventListener("click", async (event) => {
         event.stopPropagation();
-        await withMapStore("readwrite", (store) => store.delete(map.id));
-        await refreshLibrary();
-        showToast("Saved map deleted");
+        try {
+          if (map.storage === "cloud") await deleteCloudMap(map);
+          await withMapStore("readwrite", (store) => store.delete(map.id));
+          await refreshLibrary();
+          showToast("Saved map deleted");
+        } catch (error) {
+          console.error("Could not delete saved map", error);
+          showToast("Could not delete saved map");
+        }
       });
       const load = () => {
         const imageElement = new Image();
@@ -458,12 +601,13 @@ async function refreshLibrary() {
           terrainCtx.clearRect(0, 0, WIDTH, HEIGHT);
           terrainCtx.drawImage(imageElement, 0, 0, WIDTH, HEIGHT);
           title.textContent = map.title;
-          document.querySelector("#map-status").textContent = "Loaded from this device";
+          document.querySelector("#map-status").textContent = map.storage === "cloud" ? "Loaded from Supabase" : "Loaded from this device";
           document.querySelector("#empty-state").hidden = true;
           generated = true;
           document.querySelector("#library").hidden = true;
           showToast("Terrain loaded");
         };
+        imageElement.onerror = () => showToast("Could not load this map image");
         imageElement.src = map.image;
       };
       card.addEventListener("click", load);
@@ -503,17 +647,31 @@ document.querySelector("#save-map").addEventListener("click", async () => {
   if (!generated) { showToast("Generate a terrain before saving"); return; }
   const image = terrainCanvas.toDataURL("image/png");
   try {
-    await withMapStore("readwrite", (store) => store.put({
+    const map = {
       id: crypto.randomUUID(),
       title: title.textContent,
       image,
       createdAt: Date.now(),
-    }));
+    };
+    await withMapStore("readwrite", (store) => store.put(map));
+    if (cloudUser) {
+      const imageBlob = await new Promise((resolve) => terrainCanvas.toBlob(resolve, "image/png"));
+      if (!imageBlob) throw new Error("Could not encode map image for cloud storage");
+      try {
+        await saveMapToCloud(map, imageBlob);
+      } catch (error) {
+        console.error("Map saved locally, but Supabase sync failed", error);
+        setCloudStatus(`Saved locally; cloud sync failed: ${error.message}`, true);
+        await refreshLibrary();
+        showToast("Saved locally; cloud sync failed");
+        return;
+      }
+    }
     await refreshLibrary();
-    showToast("Terrain saved on this device");
+    showToast(cloudUser ? "Saved locally and synced to Supabase" : "Terrain saved on this device");
   } catch (error) {
     console.error("Could not save terrain", error);
-    showToast("Could not save terrain on this device");
+    showToast("Could not save terrain");
   }
 });
 document.querySelector("#download-map").addEventListener("click", () => {
@@ -554,4 +712,42 @@ document.querySelector("#close-library").addEventListener("click", () => {
   document.querySelector("#library").hidden = true;
 });
 
+async function authenticateCloud(action) {
+  const email = document.querySelector("#cloud-email").value.trim();
+  const password = document.querySelector("#cloud-password").value;
+  if (!email || !password) {
+    setCloudStatus("Enter your email and password to continue.", true);
+    return;
+  }
+  const result = action === "sign-up"
+    ? await supabaseClient.auth.signUp({ email, password })
+    : await supabaseClient.auth.signInWithPassword({ email, password });
+  if (result.error) throw result.error;
+  document.querySelector("#cloud-password").value = "";
+  if (action === "sign-up" && !result.data.session) {
+    setCloudStatus("Check your email to confirm your new account.");
+  } else {
+    setCloudStatus(action === "sign-up" ? "Account created." : "Signed in to Supabase.");
+  }
+}
+
+document.querySelector("#cloud-sign-in").addEventListener("click", async () => {
+  try { await authenticateCloud("sign-in"); }
+  catch (error) { console.error("Supabase sign-in failed", error); setCloudStatus(error.message, true); }
+});
+document.querySelector("#cloud-sign-up").addEventListener("click", async () => {
+  try { await authenticateCloud("sign-up"); }
+  catch (error) { console.error("Supabase sign-up failed", error); setCloudStatus(error.message, true); }
+});
+document.querySelector("#cloud-sign-out").addEventListener("click", async () => {
+  try {
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) throw error;
+  } catch (error) {
+    console.error("Supabase sign-out failed", error);
+    setCloudStatus(error.message, true);
+  }
+});
+
 refreshLibrary();
+initializeCloud();
