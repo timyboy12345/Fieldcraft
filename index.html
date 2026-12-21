@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101411">
+    <link rel="icon" href="data:,">
+    <title>Fieldcraft — Tabletop Terrain Studio</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Fieldcraft home">
+          <span class="brand-mark" aria-hidden="true">✳</span>
+          <span>FIELDCRAFT<span class="brand-sub">TABLETOP TERRAIN STUDIO</span></span>
+        </a>
+        <div class="header-note"><span class="status-dot"></span> LOCAL WORKSPACE</div>
+      </header>
+
+      <main class="workspace">
+        <aside class="sidebar">
+          <div class="eyebrow">YOUR BATTLEFIELD</div>
+          <h1>Shape a world.</h1>
+          <p class="intro">Describe the place your party is headed. Add a sketch to guide the layout.</p>
+
+          <label class="field-label" for="prompt">TERRAIN DESCRIPTION</label>
+          <textarea id="prompt" maxlength="240" placeholder="An ancient forest clearing with a winding stream and a ruined watchtower…"></textarea>
+          <div class="prompt-hint"><span>Try “snowy mountain pass” or “lava cavern”</span><span id="char-count">0 / 240</span></div>
+
+          <div class="section-heading">
+            <span class="field-label">SKETCH THE LAYOUT</span>
+            <span class="optional">OPTIONAL</span>
+          </div>
+          <div class="sketch-tools" role="toolbar" aria-label="Sketch tools">
+            <button class="tool-button active" data-color="#24352c" aria-label="Dark ink" title="Dark ink"><span class="swatch ink"></span></button>
+            <button class="tool-button" data-color="#3286a0" aria-label="Water" title="Water"><span class="swatch water"></span></button>
+            <button class="tool-button" data-color="#a34d40" aria-label="Structures" title="Structures"><span class="swatch structure"></span></button>
+            <button class="tool-button" data-color="#d5a843" aria-label="Points of interest" title="Points of interest"><span class="swatch gold"></span></button>
+            <span class="tool-divider"></span>
+            <button class="tool-button eraser" id="eraser" aria-label="Eraser" title="Eraser">⌫</button>
+            <button class="tool-button clear-sketch" id="clear-sketch" aria-label="Clear sketch" title="Clear sketch">Clear</button>
+          </div>
+          <div class="sketch-wrap">
+            <canvas id="sketch" width="900" height="600" aria-label="Draw your terrain layout"></canvas>
+            <span class="sketch-caption">DRAW ROADS, RIVERS, WALLS &amp; LANDMARKS</span>
+          </div>
+
+          <button class="generate-button" id="generate"><span>✦</span> Generate terrain <kbd>↵</kbd></button>
+          <div class="privacy-note"><span aria-hidden="true">▣</span> Generated on this device. No account or upload.</div>
+        </aside>
+
+        <section class="stage" aria-label="Terrain preview">
+          <div class="stage-heading">
+            <div>
+              <div class="eyebrow">MAP PREVIEW</div>
+              <h2 id="map-title">Untitled terrain</h2>
+            </div>
+            <div class="stage-actions">
+              <button class="button secondary" id="save-map" title="Save terrain on this laptop">♧ <span>Save</span></button>
+              <button class="button secondary" id="download-map" title="Download a PNG image">↓ <span>Export PNG</span></button>
+              <button class="button project-button" id="project-map" title="Show map full-screen on the projector">⛶ <span>Project</span></button>
+            </div>
+          </div>
+          <div class="map-frame" id="map-frame">
+            <canvas id="terrain" width="1200" height="800" aria-label="Generated terrain map"></canvas>
+            <div class="empty-state" id="empty-state">
+              <div class="empty-icon">✳</div>
+              <strong>Your next adventure starts here</strong>
+              <span>Describe a terrain and generate your first map.</span>
+              <span class="empty-rule"></span>
+              <span class="empty-tip">Forests · deserts · dungeons · coastlines · and more</span>
+            </div>
+            <div class="map-stamp"><span class="stamp-star">✳</span> FIELDCRAFT <span class="stamp-separator">/</span> TABLE MAP</div>
+          </div>
+          <div class="stage-footer">
+            <span><span class="status-dot"></span> <span id="map-status">Ready when you are</span></span>
+            <button class="library-toggle" id="library-toggle">▤ &nbsp; Saved maps <span id="saved-count">0</span></button>
+          </div>
+          <section class="library" id="library" hidden>
+            <div class="library-heading"><div><div class="eyebrow">ON THIS DEVICE</div><h3>Your saved maps</h3></div><button id="close-library" class="close-button" aria-label="Close saved maps">×</button></div>
+            <div class="saved-list" id="saved-list"></div>
+            <div class="library-empty" id="library-empty">Your saved terrains will appear here.</div>
+          </section>
+        </section>
+      </main>
+    </div>
+    <div class="project-view" id="project-view" hidden>
+      <img id="project-image" alt="Terrain projected full-screen">
+      <div class="project-hint">Press <kbd>ESC</kbd> to return to Fieldcraft</div>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="app.js"></script>
+  </body>
+</html>
