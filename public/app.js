@@ -7,8 +7,6 @@ const title = document.querySelector("#map-title");
 const toast = document.querySelector("#toast");
 const DB_NAME = "fieldcraft-terrain";
 const CLOUD_BUCKET = "fieldcraft-maps";
-const cloudConfig = window.FIELDCRAFT_SUPABASE_CONFIG || {};
-const cloudConfigured = Boolean(cloudConfig.url && cloudConfig.publishableKey);
 const referenceImageInput = document.querySelector("#reference-image-input");
 const referenceImagePreview = document.querySelector("#reference-image-preview");
 const imagePlaceholder = document.querySelector("#image-placeholder");
@@ -469,53 +467,12 @@ async function getMaps() {
     return [...mapsById.values()].sort((a, b) => b.createdAt - a.createdAt);
   } catch (error) {
     console.error("Could not read Supabase maps", error);
-    setCloudStatus("Cloud unavailable; showing maps saved in this browser.", true);
     showToast("Could not load Supabase maps");
     return localMaps;
   }
 }
 
-function setCloudStatus(message, isError = false) {
-  const status = document.querySelector("#cloud-status");
-  status.textContent = message;
-  status.classList.toggle("error", isError);
-}
-
-function updateCloudInterface() {
-  const connected = Boolean(cloudUser);
-  document.querySelector("#save-map").title = cloudConfigured
-    ? "Save terrain to your Supabase account"
-    : "Save terrain on this device";
-  document.querySelector("#workspace-mode").textContent = connected ? "SUPABASE CLOUD" : "LOCAL WORKSPACE";
-  document.querySelector("#privacy-note").innerHTML = connected
-    ? '<span aria-hidden="true">▣</span> Saved maps and images sync to your private Supabase account.'
-    : '<span aria-hidden="true">▣</span> Generated here. Maps stay local unless you sign in.';
-  document.querySelector("#cloud-indicator").textContent = connected ? "CONNECTED" : cloudConfigured ? "READY" : "LOCAL";
-  document.querySelector("#cloud-indicator").classList.toggle("connected", connected);
-  document.querySelector("#cloud-credentials").hidden = !cloudConfigured || connected;
-  document.querySelector("#cloud-account").hidden = !connected;
-  document.querySelector("#cloud-user-email").textContent = cloudUser?.email || "Signed in";
-  document.querySelector("#cloud-copy").textContent = connected
-    ? "Supabase stores your maps and images; this device keeps a local copy."
-    : cloudConfigured
-      ? "Sign in to save maps and images to your private Supabase account."
-      : "Maps stay in this browser. Configure Supabase to enable cloud storage.";
-  if (!cloudConfigured) {
-    setCloudStatus("Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, and SUPABASE_SECRET_KEY in your environment.");
-  } else if (connected) {
-    setCloudStatus("Supabase database and image storage are connected.");
-  } else {
-    setCloudStatus("Sign in or create an account to save maps to Supabase.");
-  }
-}
-
 async function initializeCloud() {
-  if (!cloudConfigured) {
-    updateCloudInterface();
-    return;
-  }
-  document.querySelector("#save-map").title = "Save terrain to your Supabase account";
-  setCloudStatus("Connecting to Supabase…");
   try {
     supabaseClient = window.FIELDCRAFT_SUPABASE_CLIENT;
     if (!supabaseClient) {
@@ -528,14 +485,12 @@ async function initializeCloud() {
     cloudUser = data.session?.user || null;
     supabaseClient.auth.onAuthStateChange((_event, session) => {
       cloudUser = session?.user || null;
-      updateCloudInterface();
       refreshLibrary();
     });
-    updateCloudInterface();
     await refreshLibrary();
   } catch (error) {
     console.error("Could not initialize Supabase", error);
-    setCloudStatus("Supabase is unavailable. Check your connection before saving.", true);
+    showToast("Supabase is unavailable. Check your connection before saving.");
   }
 }
 
@@ -656,15 +611,12 @@ promptField.addEventListener("keydown", (event) => {
 });
 document.querySelector("#save-map").addEventListener("click", async () => {
   if (!generated) { showToast("Generate a terrain before saving"); return; }
-  if (cloudConfigured && !supabaseClient) {
-    setCloudStatus("Supabase is unavailable. Check your connection and try again.", true);
+  if (!supabaseClient) {
     showToast("Could not connect to Supabase");
     return;
   }
-  if (cloudConfigured && !cloudUser) {
-    setCloudStatus("Sign in to save maps to your Supabase account.", true);
-    document.querySelector("#cloud-email").focus();
-    showToast("Sign in to save to Supabase");
+  if (!cloudUser) {
+    window.location.replace("/login");
     return;
   }
   const image = terrainCanvas.toDataURL("image/png");
@@ -682,7 +634,6 @@ document.querySelector("#save-map").addEventListener("click", async () => {
         await saveMapToCloud(map, imageBlob);
       } catch (error) {
         console.error("Could not save terrain to Supabase", error);
-        setCloudStatus(`Could not save to Supabase: ${error.message}`, true);
         showToast("Could not save to Supabase");
         return;
       }
@@ -692,7 +643,6 @@ document.querySelector("#save-map").addEventListener("click", async () => {
     } catch (error) {
       if (!cloudUser) throw error;
       console.error("Map saved to Supabase, but could not cache it on this device", error);
-      setCloudStatus("Saved to Supabase, but could not cache a local copy.", true);
       showToast("Saved to Supabase");
       await refreshLibrary();
       return;
@@ -701,7 +651,6 @@ document.querySelector("#save-map").addEventListener("click", async () => {
     showToast(cloudUser ? "Saved to Supabase and this device" : "Terrain saved on this device");
   } catch (error) {
     console.error("Could not save terrain", error);
-    if (cloudUser) setCloudStatus(`Could not save to Supabase: ${error.message}`, true);
     showToast(cloudUser ? "Could not save to Supabase" : "Could not save terrain");
   }
 });
@@ -743,42 +692,4 @@ document.querySelector("#close-library").addEventListener("click", () => {
   document.querySelector("#library").hidden = true;
 });
 
-async function authenticateCloud(action) {
-  const email = document.querySelector("#cloud-email").value.trim();
-  const password = document.querySelector("#cloud-password").value;
-  if (!email || !password) {
-    setCloudStatus("Enter your email and password to continue.", true);
-    return;
-  }
-  const result = action === "sign-up"
-    ? await supabaseClient.auth.signUp({ email, password })
-    : await supabaseClient.auth.signInWithPassword({ email, password });
-  if (result.error) throw result.error;
-  document.querySelector("#cloud-password").value = "";
-  if (action === "sign-up" && !result.data.session) {
-    setCloudStatus("Check your email to confirm your new account.");
-  } else {
-    setCloudStatus(action === "sign-up" ? "Account created." : "Signed in to Supabase.");
-  }
-}
-
-document.querySelector("#cloud-sign-in").addEventListener("click", async () => {
-  try { await authenticateCloud("sign-in"); }
-  catch (error) { console.error("Supabase sign-in failed", error); setCloudStatus(error.message, true); }
-});
-document.querySelector("#cloud-sign-up").addEventListener("click", async () => {
-  try { await authenticateCloud("sign-up"); }
-  catch (error) { console.error("Supabase sign-up failed", error); setCloudStatus(error.message, true); }
-});
-document.querySelector("#cloud-sign-out").addEventListener("click", async () => {
-  try {
-    const { error } = await supabaseClient.auth.signOut();
-    if (error) throw error;
-  } catch (error) {
-    console.error("Supabase sign-out failed", error);
-    setCloudStatus(error.message, true);
-  }
-});
-
-refreshLibrary();
 initializeCloud();

@@ -18,13 +18,13 @@ async function initializeAuth() {
     const { data, error } = await supabase.auth.getSession();
     if (error) throw error;
     if (data.session) {
-      window.location.replace("/studio");
+      window.location.replace("/dashboard");
       return;
     }
 
     authForm.querySelectorAll("input, button").forEach((control) => { control.disabled = false; });
     supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) window.location.replace("/studio");
+      if (session) window.location.replace("/dashboard");
     });
     showAuthStatus("Sign in to your account or create one to continue.");
   } catch (error) {
@@ -46,7 +46,7 @@ authForm.addEventListener("submit", async (event) => {
       ? await supabase.auth.signInWithPassword(credentials)
       : await supabase.auth.signUp({
         ...credentials,
-        options: { emailRedirectTo: `${window.location.origin}/studio` },
+        options: { emailRedirectTo: `${window.location.origin}/dashboard` },
       });
     if (result.error) throw result.error;
     passwordInput.value = "";
@@ -56,7 +56,7 @@ authForm.addEventListener("submit", async (event) => {
       authButtons.forEach((button) => { button.disabled = false; });
       return;
     }
-    window.location.replace("/studio");
+    window.location.replace("/dashboard");
   } catch (error) {
     showAuthStatus(error.message || "Authentication failed. Try again.", true);
     authButtons.forEach((button) => { button.disabled = false; });
