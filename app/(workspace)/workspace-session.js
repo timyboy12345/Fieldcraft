@@ -1,54 +1,69 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import { createClient } from "../lib/supabase/client";
 
-export function useWorkspaceSession() {
+const WorkspaceContext = createContext(null);
+
+export function WorkspaceProvider({ children, initialUser }) {
   const [workspace, setWorkspace] = useState({
     status: "checking",
     error: "",
     supabase: null,
-    user: null,
+    user: initialUser,
   });
 
   useEffect(() => {
     let active = true;
-    const handleSession = (event) => {
-      if (!active) return;
-      if (event.detail.error) {
-        setWorkspace({
-          status: "error",
-          error: event.detail.error,
-          supabase: null,
-          user: null,
-        });
-      } else if (event.detail.authenticated) {
+    let supabase;
+    let subscription;
+
+    try {
+      supabase = createClient();
+      window.FIELDCRAFT_SUPABASE_CLIENT = supabase;
+      const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (!active) return;
+        if (!session) {
+          window.location.replace("/login");
+          return;
+        }
         setWorkspace({
           status: "ready",
           error: "",
-          supabase: event.detail.supabase,
-          user: event.detail.user,
+          supabase,
+          user: session.user,
         });
-      }
-    };
-    window.addEventListener("fieldcraft-session", handleSession);
-    const gateScript = document.createElement("script");
-    gateScript.src = "/studio-gate.js";
-    gateScript.onerror = () => {
-      if (!active) return;
+      });
+      subscription = data.subscription;
+      setWorkspace((current) => ({
+        ...current,
+        status: "ready",
+        supabase,
+      }));
+    } catch (error) {
       setWorkspace({
         status: "error",
-        error: "Could not load the Supabase session check. Refresh the page to try again.",
+        error: error.message || "Could not initialize Supabase.",
         supabase: null,
         user: null,
       });
-    };
-    document.body.append(gateScript);
+    }
+
     return () => {
       active = false;
-      window.removeEventListener("fieldcraft-session", handleSession);
+      subscription?.unsubscribe();
+      if (window.FIELDCRAFT_SUPABASE_CLIENT === supabase) {
+        delete window.FIELDCRAFT_SUPABASE_CLIENT;
+      }
     };
   }, []);
 
+  return <WorkspaceContext.Provider value={workspace}>{children}</WorkspaceContext.Provider>;
+}
+
+export function useWorkspaceSession() {
+  const workspace = useContext(WorkspaceContext);
+  if (!workspace) throw new Error("Workspace session must be used inside WorkspaceProvider.");
   return workspace;
 }
 
@@ -62,10 +77,10 @@ export function WorkspaceGate({ children, workspace }) {
           <span className="brand-mark" aria-hidden="true">✳</span>
           <span>FIELDCRAFT<span className="brand-sub">TABLETOP TERRAIN STUDIO</span></span>
         </a>
-        <h1 id="workspace-gate-title">{workspace.status === "error" ? "Workspace unavailable" : "Checking your session…"}</h1>
+        <h1 id="workspace-gate-title">{workspace.status === "error" ? "Workspace unavailable" : "Loading your workspace…"}</h1>
         {workspace.error
           ? <p className="auth-status error" role="alert">{workspace.error}</p>
-          : <p className="auth-status" role="status">Verifying your Supabase account.</p>}
+          : <p className="auth-status" role="status">Connecting to your Supabase account.</p>}
         {workspace.status === "error" && <a className="auth-link" href="/login">Return to sign in</a>}
       </section>
     </main>

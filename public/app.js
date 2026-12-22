@@ -476,9 +476,7 @@ async function initializeCloud() {
   try {
     supabaseClient = window.FIELDCRAFT_SUPABASE_CLIENT;
     if (!supabaseClient) {
-      const { connectFieldcraftSupabase } = await import("/supabase-browser.js");
-      supabaseClient = await connectFieldcraftSupabase();
-      window.FIELDCRAFT_SUPABASE_CLIENT = supabaseClient;
+      throw new Error("The Supabase client was not initialized by the workspace layout.");
     }
     const { data, error } = await supabaseClient.auth.getSession();
     if (error) throw error;

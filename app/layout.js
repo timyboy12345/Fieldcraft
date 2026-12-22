@@ -13,12 +13,10 @@ export const metadata = {
 function getSupabaseConfigError() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
-  const secretKey = process.env.SUPABASE_SECRET_KEY?.trim();
 
   const keys = [
     ["NEXT_PUBLIC_SUPABASE_URL", url],
     ["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", publishableKey],
-    ["SUPABASE_SECRET_KEY", secretKey],
   ];
 
   if (keys.some(([, value]) => !value)) {
@@ -27,9 +25,6 @@ function getSupabaseConfigError() {
   }
   if (!publishableKey.startsWith("sb_publishable_")) {
     return "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY must contain a Supabase publishable key.";
-  }
-  if (!secretKey.startsWith("sb_secret_")) {
-    return "SUPABASE_SECRET_KEY must contain a Supabase secret key. Keep it server-side; never add a NEXT_PUBLIC_ prefix.";
   }
 
   try {

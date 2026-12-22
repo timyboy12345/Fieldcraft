@@ -2,52 +2,25 @@
 
 import { useEffect, useRef, useState } from "react";
 import WorkspaceHeader from "../workspace-header";
+import { useWorkspaceSession } from "../workspace-session";
 
 export default function Studio() {
-  const [access, setAccess] = useState({ status: "checking", error: "", supabase: null, user: null });
+  const workspace = useWorkspaceSession();
+  const [studioError, setStudioError] = useState("");
   const appScriptStarted = useRef(false);
 
   useEffect(() => {
-    const handleAccess = (event) => {
-      if (event.detail.error) {
-        setAccess({ status: "error", error: event.detail.error, supabase: null, user: null });
-      } else if (event.detail.authenticated) {
-        setAccess({ status: "authorized", error: "", supabase: event.detail.supabase, user: event.detail.user });
-      } else {
-        window.location.replace("/login");
-      }
-    };
-    window.addEventListener("fieldcraft-session", handleAccess);
-
-    const gateScript = document.createElement("script");
-    gateScript.src = "/studio-gate.js";
-    gateScript.onerror = () => setAccess({
-      status: "error",
-      error: "Could not load the Supabase session check. Refresh the page to try again.",
-      supabase: null,
-      user: null,
-    });
-    document.body.append(gateScript);
-
-    return () => window.removeEventListener("fieldcraft-session", handleAccess);
-  }, []);
-
-  useEffect(() => {
-    if (access.status !== "authorized" || appScriptStarted.current) return;
+    if (workspace.status !== "ready" || appScriptStarted.current) return;
     appScriptStarted.current = true;
 
     const appScript = document.createElement("script");
     appScript.src = "/app.js";
-    appScript.onerror = () => setAccess({
-      status: "error",
-      error: "Could not load the terrain studio. Refresh the page to try again.",
-      supabase: null,
-      user: null,
-    });
+    appScript.onerror = () => setStudioError("Could not load the terrain studio. Refresh the page to try again.");
     document.body.append(appScript);
-  }, [access.status]);
+  }, [workspace.status]);
 
-  if (access.status !== "authorized") {
+  if (workspace.status !== "ready" || studioError) {
+    const error = workspace.error || studioError;
     return (
       <main className="auth-shell">
         <section className="auth-card" aria-labelledby="gate-title">
@@ -55,11 +28,11 @@ export default function Studio() {
             <span className="brand-mark" aria-hidden="true">✳</span>
             <span>FIELDCRAFT<span className="brand-sub">TABLETOP TERRAIN STUDIO</span></span>
           </a>
-          <h1 id="gate-title">{access.status === "error" ? "Studio unavailable" : "Checking your session…"}</h1>
-          {access.error
-            ? <p className="auth-status error" role="alert">{access.error}</p>
-            : <p className="auth-status" role="status">Verifying your Supabase account before opening the studio.</p>}
-          {access.status === "error" && <a className="auth-link" href="/login">Return to sign in</a>}
+          <h1 id="gate-title">{error ? "Studio unavailable" : "Loading your studio…"}</h1>
+          {error
+            ? <p className="auth-status error" role="alert">{error}</p>
+            : <p className="auth-status" role="status">Connecting to your Supabase account.</p>}
+          {error && <a className="auth-link" href="/login">Return to sign in</a>}
         </section>
       </main>
     );
@@ -67,7 +40,7 @@ export default function Studio() {
 
   return (
     <div className="app-shell">
-      <WorkspaceHeader supabase={access.supabase} user={access.user} studio />
+      <WorkspaceHeader supabase={workspace.supabase} user={workspace.user} studio />
 
       <main className="workspace">
         <aside className="sidebar">
