@@ -4,7 +4,7 @@ export async function connectFieldcraftSupabase() {
   const publishableKey = typeof config.publishableKey === "string" ? config.publishableKey.trim() : "";
 
   if (!url || !publishableKey) {
-    throw new Error("Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, and SUPABASE_SECRET_KEY in Vercel, then redeploy.");
+    throw new Error(`Supabase client configuration status: NEXT_PUBLIC_SUPABASE_URL: ${url ? "set" : "not set"}; NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${publishableKey ? "set" : "not set"}.`);
   }
   if (!publishableKey.startsWith("sb_publishable_")) {
     throw new Error("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY must contain a Supabase publishable key.");

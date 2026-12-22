@@ -15,8 +15,15 @@ function getSupabaseConfigError() {
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
   const secretKey = process.env.SUPABASE_SECRET_KEY?.trim();
 
-  if (!url || !publishableKey || !secretKey) {
-    return "Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, and SUPABASE_SECRET_KEY in Vercel, then redeploy.";
+  const keys = [
+    ["NEXT_PUBLIC_SUPABASE_URL", url],
+    ["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", publishableKey],
+    ["SUPABASE_SECRET_KEY", secretKey],
+  ];
+
+  if (keys.some(([, value]) => !value)) {
+    const keyStatus = keys.map(([name, value]) => `${name}: ${value ? "set" : "not set"}`).join("; ");
+    return `Supabase configuration status: ${keyStatus}. Set missing keys in Vercel, then redeploy.`;
   }
   if (!publishableKey.startsWith("sb_publishable_")) {
     return "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY must contain a Supabase publishable key.";
