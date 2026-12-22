@@ -50,7 +50,11 @@ export default async function RootLayout({ children }) {
   const configError = getSupabaseConfigError();
 
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      data-supabase-url={process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || ""}
+      data-supabase-publishable-key={process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || ""}
+    >
       <body>
         {configError
           ? (

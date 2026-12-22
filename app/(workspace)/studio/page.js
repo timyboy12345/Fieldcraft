@@ -8,11 +8,6 @@ export default function Studio() {
   const appScriptStarted = useRef(false);
 
   useEffect(() => {
-    window.FIELDCRAFT_SUPABASE_CONFIG = {
-      url: process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-      publishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "",
-    };
-
     const handleAccess = (event) => {
       if (event.detail.error) {
         setAccess({ status: "error", error: event.detail.error, supabase: null, user: null });

@@ -10,11 +10,6 @@ export default function AuthScreen({ mode }) {
     if (scriptStarted.current) return;
     scriptStarted.current = true;
 
-    window.FIELDCRAFT_SUPABASE_CONFIG = {
-      url: process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-      publishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "",
-    };
-
     const authScript = document.createElement("script");
     authScript.src = "/auth.js";
     authScript.onerror = () => {
