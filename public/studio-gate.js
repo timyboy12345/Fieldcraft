@@ -11,21 +11,21 @@ async function verifyStudioSession() {
     const { data, error } = await supabase.auth.getSession();
     if (error) throw error;
     if (!data.session) {
-      window.location.replace("/");
+      window.location.replace("/login");
       return;
     }
 
     const { data: userData, error: userError } = await supabase.auth.getUser();
     if (userError) throw userError;
     if (!userData.user) {
-      window.location.replace("/");
+      window.location.replace("/login");
       return;
     }
 
     supabase.auth.onAuthStateChange((_event, session) => {
-      if (!session) window.location.replace("/");
+      if (!session) window.location.replace("/login");
     });
-    reportSession({ authenticated: true });
+    reportSession({ authenticated: true, supabase, user: userData.user });
   } catch (error) {
     reportSession({
       error: error.message || "Could not verify your Supabase session. Check your settings and connection.",

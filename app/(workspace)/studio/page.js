@@ -1,24 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import WorkspaceHeader from "../workspace-header";
 
 export default function Studio() {
-  const [access, setAccess] = useState({ status: "checking", error: "" });
+  const [access, setAccess] = useState({ status: "checking", error: "", supabase: null, user: null });
   const appScriptStarted = useRef(false);
 
   useEffect(() => {
-    window.FIELDCRAFT_SUPABASE_CONFIG = {
-      url: process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-      publishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "",
-    };
-
     const handleAccess = (event) => {
       if (event.detail.error) {
-        setAccess({ status: "error", error: event.detail.error });
+        setAccess({ status: "error", error: event.detail.error, supabase: null, user: null });
       } else if (event.detail.authenticated) {
-        setAccess({ status: "authorized", error: "" });
+        setAccess({ status: "authorized", error: "", supabase: event.detail.supabase, user: event.detail.user });
       } else {
-        window.location.replace("/");
+        window.location.replace("/login");
       }
     };
     window.addEventListener("fieldcraft-session", handleAccess);
@@ -28,6 +24,8 @@ export default function Studio() {
     gateScript.onerror = () => setAccess({
       status: "error",
       error: "Could not load the Supabase session check. Refresh the page to try again.",
+      supabase: null,
+      user: null,
     });
     document.body.append(gateScript);
 
@@ -43,6 +41,8 @@ export default function Studio() {
     appScript.onerror = () => setAccess({
       status: "error",
       error: "Could not load the terrain studio. Refresh the page to try again.",
+      supabase: null,
+      user: null,
     });
     document.body.append(appScript);
   }, [access.status]);
@@ -51,7 +51,7 @@ export default function Studio() {
     return (
       <main className="auth-shell">
         <section className="auth-card" aria-labelledby="gate-title">
-          <a className="brand auth-brand" href="/" aria-label="Fieldcraft home">
+          <a className="brand auth-brand" href="/login" aria-label="Fieldcraft sign in">
             <span className="brand-mark" aria-hidden="true">✳</span>
             <span>FIELDCRAFT<span className="brand-sub">TABLETOP TERRAIN STUDIO</span></span>
           </a>
@@ -59,7 +59,7 @@ export default function Studio() {
           {access.error
             ? <p className="auth-status error" role="alert">{access.error}</p>
             : <p className="auth-status" role="status">Verifying your Supabase account before opening the studio.</p>}
-          {access.status === "error" && <a className="auth-link" href="/">Return to sign in</a>}
+          {access.status === "error" && <a className="auth-link" href="/login">Return to sign in</a>}
         </section>
       </main>
     );
@@ -67,13 +67,7 @@ export default function Studio() {
 
   return (
     <div className="app-shell">
-      <header className="topbar">
-        <a className="brand" href="#" aria-label="Fieldcraft home">
-          <span className="brand-mark" aria-hidden="true">✳</span>
-          <span>FIELDCRAFT<span className="brand-sub">TABLETOP TERRAIN STUDIO</span></span>
-        </a>
-        <div className="header-note"><span className="status-dot" /> <span id="workspace-mode">LOCAL WORKSPACE</span></div>
-      </header>
+      <WorkspaceHeader supabase={access.supabase} user={access.user} studio />
 
       <main className="workspace">
         <aside className="sidebar">
@@ -99,30 +93,8 @@ export default function Studio() {
           </div>
 
           <button className="generate-button" id="generate"><span>✦</span> Generate terrain <kbd>↵</kbd></button>
-          <div className="privacy-note" id="privacy-note"><span aria-hidden="true">▣</span> Generated here. Cloud storage is optional.</div>
+          <div className="privacy-note" id="privacy-note"><span aria-hidden="true">▣</span> Generated in your browser. Save maps to your private account.</div>
 
-          <section className="cloud-panel" aria-labelledby="cloud-title">
-            <div className="cloud-heading">
-              <div><div className="eyebrow">DATABASE + STORAGE</div><h2 id="cloud-title">Supabase cloud</h2></div>
-              <span className="cloud-indicator" id="cloud-indicator">LOCAL</span>
-            </div>
-            <p className="cloud-copy" id="cloud-copy">Maps stay in this browser unless you connect a Supabase project.</p>
-            <div className="cloud-credentials" id="cloud-credentials" hidden>
-              <label className="sr-only" htmlFor="cloud-email">Email</label>
-              <input id="cloud-email" type="email" autoComplete="email" placeholder="Email address" />
-              <label className="sr-only" htmlFor="cloud-password">Password</label>
-              <input id="cloud-password" type="password" autoComplete="current-password" placeholder="Password" />
-              <div className="cloud-actions">
-                <button className="button secondary" id="cloud-sign-in">Sign in</button>
-                <button className="button secondary" id="cloud-sign-up">Create account</button>
-              </div>
-            </div>
-            <div className="cloud-account" id="cloud-account" hidden>
-              <span className="cloud-email" id="cloud-user-email" />
-              <button className="button secondary" id="cloud-sign-out">Sign out</button>
-            </div>
-            <div className="cloud-status" id="cloud-status" role="status" aria-live="polite">Local saves are ready.</div>
-          </section>
         </aside>
 
         <section className="stage" aria-label="Terrain preview">
