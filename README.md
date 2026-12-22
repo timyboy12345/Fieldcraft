@@ -1,10 +1,10 @@
 # Fieldcraft
 
-Fieldcraft is a tabletop terrain maker built with Next.js. Terrain generation runs in the browser. Maps can be saved on this device, or signed-in users can store map records and images in Supabase.
+Fieldcraft is a tabletop terrain maker built with Next.js. Terrain generation runs in the browser. Signed-in users save map records and images to Supabase.
 
 ## Accounts and maps
 
-Sign in at `/login` or create an account at `/signup`. After authentication, `/dashboard` shows the maps saved to your account. Open an individual map from the dashboard at `/maps/<map-id>`, or create and save a new map at `/create` (the terrain studio is also available at `/studio`). The studio and map pages require a signed-in Supabase account. Supabase configuration and connection errors are shown before authentication is available.
+Sign in at `/login` or create an account at `/signup`. After authentication, `/dashboard` shows the maps saved to your account. Open an individual map from the dashboard at `/maps/<map-id>`, or create and save a new map at `/create` (`/studio` is an alias). Workspace pages require a signed-in Supabase account. Supabase configuration and connection errors are shown before authentication is available.
 
 ## Run locally
 
@@ -15,27 +15,36 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Next.js. After signing in, describe a terrain, optionally upload an image to guide the layout, then select **Generate terrain**. The procedural generator supports woodland, desert, alpine, swamp, volcanic, coast, and stone/dungeon styles. **Export PNG** downloads a full-resolution image.
+Before starting, create `.env.local` in the project root:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your-key
+OPENAI_API_KEY=your-openai-api-key
+```
+
+Keep `OPENAI_API_KEY` server-only; never add a `NEXT_PUBLIC_` prefix. Restart Next.js after changing environment variables. Open the local URL, sign in, describe a terrain, select one of the four example styles, and choose **Generate with ChatGPT**. **Export PNG** downloads the generated map.
 
 ## Supabase database, image storage, and authentication
 
 To enable account sign-in and private cloud saves:
 
 1. Create a Supabase project and run [`supabase/setup.sql`](supabase/setup.sql) in its SQL Editor.
-2. In Project Settings → API Keys, copy the **Project URL** and **publishable key** into Vercel as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+2. In Project Settings → API Keys, copy the **Project URL** and **publishable key** into Vercel as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Use the same values in `.env.local` when developing locally.
 3. Enable Email authentication in Supabase Auth settings and add your Vercel deployment's `/dashboard` URL (for example, `https://your-app.vercel.app/dashboard`) to its allowed redirect URLs.
-4. Sign in at `/login` or create an account at `/signup`; authenticated saves upload each map image to private Supabase Storage and its record to the `terrain_maps` database table. The dashboard lists account maps and opens them through private, signed image URLs. The app also keeps a local copy on the current device.
+4. Create an OpenAI API key and configure it as `OPENAI_API_KEY` in Vercel and `.env.local`. Keep it server-only; never use a `NEXT_PUBLIC_` prefix.
+5. Sign in at `/login` or create an account at `/signup`; choose one of the four example styles and describe the terrain to generate a custom map. Authenticated saves upload each map image to private Supabase Storage and its record to the `terrain_maps` database table. The dashboard lists account maps and opens them through private, signed image URLs.
 
-The app reads the two `NEXT_PUBLIC_` settings during server rendering and provides them to the browser Supabase client using the active deployment's runtime configuration. `@supabase/ssr` manages the auth session in cookies for both the browser and server clients. The workspace layout verifies the user once for the route group; Next.js Proxy refreshes auth tokens and writes updated cookies. Database and storage requests use the publishable key and Row Level Security, so no Supabase secret key is needed. Set both values in Vercel for the appropriate deployment environment or in `.env.local` for development. The app displays an actionable setup error for missing or malformed values.
+The app reads the two `NEXT_PUBLIC_` Supabase settings during server rendering and provides them to the browser Supabase client using the active deployment's runtime configuration. `@supabase/ssr` manages the auth session in cookies for both the browser and server clients. The workspace layout verifies the user once for the route group; Next.js Proxy refreshes auth tokens and writes updated cookies. Database and storage requests use the publishable key and Row Level Security, so no Supabase secret key is needed. Set these values and `OPENAI_API_KEY` in Vercel for the appropriate deployment environment or in `.env.local` for development. OpenAI image requests are made server-side after verifying the signed-in Supabase user, so the OpenAI key is never sent to the browser.
 
-The Next.js App Router groups login and account creation under `app/(auth)` and authenticated dashboard, map, and studio routes under `app/(workspace)`.
+The Next.js App Router groups login and account creation under `app/(auth)` and authenticated dashboard, map, and terrain creation routes under `app/(workspace)`. The `/studio` route reuses the `/create` page.
 
 ## Deploy to Vercel
 
-Import the repository into Vercel, configure all three Supabase environment variables for the deployment environments, and deploy. The server-side environment check requires the Next.js runtime, so the app is deployed as a Next.js application rather than a static export.
+Import the repository into Vercel, configure both Supabase variables and `OPENAI_API_KEY` for the deployment environments, and deploy. The server-side API route and environment checks require the Next.js runtime, so the app is deployed as a Next.js application rather than a static export.
 
 ## Project with HDMI
 
 Connect the laptop to the projector, set it as a display in the operating system, and move the browser window to that display. Select **Project** to show the map full-screen; press **Esc** to return.
 
-The map generator is procedural and local, not a general-purpose AI image-generation service. Your text selects terrain families and influences each generated variation; an optional uploaded image is layered over the generated terrain as a visual reference.
+Map images are generated by OpenAI's image API using the terrain description and the selected example image as a style reference. Generated maps are saved to the signed-in user's private Supabase account.
