@@ -9,7 +9,7 @@ export default function Studio() {
   useEffect(() => {
     window.FIELDCRAFT_SUPABASE_CONFIG = {
       url: process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-      anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
+      publishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "",
     };
 
     const handleAccess = (event) => {

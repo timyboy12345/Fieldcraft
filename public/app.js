@@ -8,7 +8,7 @@ const toast = document.querySelector("#toast");
 const DB_NAME = "fieldcraft-terrain";
 const CLOUD_BUCKET = "fieldcraft-maps";
 const cloudConfig = window.FIELDCRAFT_SUPABASE_CONFIG || {};
-const cloudConfigured = Boolean(cloudConfig.url && cloudConfig.anonKey);
+const cloudConfigured = Boolean(cloudConfig.url && cloudConfig.publishableKey);
 const referenceImageInput = document.querySelector("#reference-image-input");
 const referenceImagePreview = document.querySelector("#reference-image-preview");
 const imagePlaceholder = document.querySelector("#image-placeholder");
@@ -501,7 +501,7 @@ function updateCloudInterface() {
       ? "Sign in to save maps and images to your private Supabase account."
       : "Maps stay in this browser. Configure Supabase to enable cloud storage.";
   if (!cloudConfigured) {
-    setCloudStatus("Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in your build environment.");
+    setCloudStatus("Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, and SUPABASE_SECRET_KEY in your environment.");
   } else if (connected) {
     setCloudStatus("Supabase database and image storage are connected.");
   } else {

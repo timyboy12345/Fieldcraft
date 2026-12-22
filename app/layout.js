@@ -1,4 +1,5 @@
 import "../styles.css";
+import { connection } from "next/server";
 
 export const metadata = {
   title: "Fieldcraft — Tabletop Terrain Studio",
@@ -8,10 +9,52 @@ export const metadata = {
   },
 };
 
-export default function RootLayout({ children }) {
+function getSupabaseConfigError() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
+  const secretKey = process.env.SUPABASE_SECRET_KEY?.trim();
+
+  if (!url || !publishableKey || !secretKey) {
+    return "Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, and SUPABASE_SECRET_KEY in Vercel, then redeploy.";
+  }
+  if (!publishableKey.startsWith("sb_publishable_")) {
+    return "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY must contain a Supabase publishable key.";
+  }
+  if (!secretKey.startsWith("sb_secret_")) {
+    return "SUPABASE_SECRET_KEY must contain a Supabase secret key. Keep it server-side; never add a NEXT_PUBLIC_ prefix.";
+  }
+
+  try {
+    const projectUrl = new URL(url);
+    const localHost = ["localhost", "127.0.0.1"].includes(projectUrl.hostname);
+    if ((projectUrl.protocol !== "https:" && !(localHost && projectUrl.protocol === "http:")) || projectUrl.pathname !== "/" || projectUrl.search || projectUrl.hash) {
+      return "NEXT_PUBLIC_SUPABASE_URL must be an HTTPS Supabase Project URL.";
+    }
+  } catch {
+    return "NEXT_PUBLIC_SUPABASE_URL must be a valid Supabase Project URL.";
+  }
+
+  return "";
+}
+
+export default async function RootLayout({ children }) {
+  await connection();
+  const configError = getSupabaseConfigError();
+
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {configError
+          ? (
+            <main className="auth-shell">
+              <section className="auth-card" aria-labelledby="config-error-title">
+                <h1 id="config-error-title">Supabase setup required</h1>
+                <p className="auth-status error" role="alert">{configError}</p>
+              </section>
+            </main>
+          )
+          : children}
+      </body>
     </html>
   );
 }

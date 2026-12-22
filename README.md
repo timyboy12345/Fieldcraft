@@ -22,11 +22,17 @@ Open the local URL printed by Next.js. After signing in, describe a terrain, opt
 To enable account sign-in and private cloud saves:
 
 1. Create a Supabase project and run [`supabase/setup.sql`](supabase/setup.sql) in its SQL Editor.
-2. In Project Settings → API, copy the **Project URL** and **publishable (anon) key** into your Vercel build environment as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+2. In Project Settings → API Keys, copy the **Project URL**, **publishable key**, and **secret key** into Vercel as `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY`.
 3. Enable Email authentication in Supabase Auth settings and add your Vercel deployment's `/studio` URL (for example, `https://your-app.vercel.app/studio`) to its allowed redirect URLs.
 4. Sign in or create an account from the home page; authenticated saves upload each map image to private Supabase Storage and its record to the `terrain_maps` database table. The app also keeps a local copy on the current device.
 
-These `NEXT_PUBLIC_` values are included in the browser bundle at build time, so add them to Vercel before building or set them in a local `.env.local` file for development. Only the public publishable/anon key belongs in browser code. **Never use a service-role key in a `NEXT_PUBLIC_` variable or any client-side file.** Keep Row Level Security enabled and use the supplied policies. The sign-in page verifies the configured Supabase Auth endpoint and displays an actionable error if the URL, key, or connection is invalid. The studio checks the active Supabase session before rendering.
+The publishable key is included in the browser bundle at build time. The server checks that the secret key is present and has the expected `sb_secret_` format, but never sends it to the browser or Supabase; authenticated database and storage requests use the publishable key and Row Level Security. Set all three values in Vercel before building or in `.env.local` for development. Keep the secret key server-only and do not give it a `NEXT_PUBLIC_` prefix. The app displays an actionable setup error for missing or malformed values, and verifies the publishable key against Supabase before enabling sign-in.
+
+The Next.js App Router groups the home sign-in page under `app/(auth)` and the protected studio under `app/(workspace)/studio`, keeping account and workspace routes organized as the app grows.
+
+## Deploy to Vercel
+
+Import the repository into Vercel, configure all three Supabase environment variables for the deployment environments, and deploy. The server-side environment check requires the Next.js runtime, so the app is deployed as a Next.js application rather than a static export.
 
 ## Project with HDMI
 
