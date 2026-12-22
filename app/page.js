@@ -9,17 +9,17 @@ export default function Home() {
     if (scriptsStarted.current) return;
     scriptsStarted.current = true;
 
+    window.FIELDCRAFT_SUPABASE_CONFIG = {
+      url: process.env.NEXT_PUBLIC_SUPABASE_URL || "",
+      anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
+    };
+
     const appScript = document.createElement("script");
     appScript.src = "/app.js";
     appScript.async = false;
     appScript.onerror = () => console.error("Could not load the Fieldcraft app.");
 
-    const configScript = document.createElement("script");
-    configScript.src = "/supabase-config.js";
-    configScript.async = false;
-    configScript.onload = () => document.body.append(appScript);
-    configScript.onerror = () => console.error("Could not load the Supabase configuration.");
-    document.body.append(configScript);
+    document.body.append(appScript);
   }, []);
 
   return (
@@ -36,28 +36,23 @@ export default function Home() {
         <aside className="sidebar">
           <div className="eyebrow">YOUR BATTLEFIELD</div>
           <h1>Shape a world.</h1>
-          <p className="intro">Describe the place your party is headed. Add a sketch to guide the layout.</p>
+          <p className="intro">Describe the place your party is headed. Add an image to guide the layout.</p>
 
           <label className="field-label" htmlFor="prompt">TERRAIN DESCRIPTION</label>
           <textarea id="prompt" maxLength={240} placeholder="An ancient forest clearing with a winding stream and a ruined watchtower…" />
           <div className="prompt-hint"><span>Try “snowy mountain pass” or “lava cavern”</span><span id="char-count">0 / 240</span></div>
 
           <div className="section-heading">
-            <span className="field-label">SKETCH THE LAYOUT</span>
+            <span className="field-label">IMAGE REFERENCE</span>
             <span className="optional">OPTIONAL</span>
           </div>
-          <div className="sketch-tools" role="toolbar" aria-label="Sketch tools">
-            <button className="tool-button active" data-color="#24352c" aria-label="Dark ink" title="Dark ink"><span className="swatch ink" /></button>
-            <button className="tool-button" data-color="#3286a0" aria-label="Water" title="Water"><span className="swatch water" /></button>
-            <button className="tool-button" data-color="#a34d40" aria-label="Structures" title="Structures"><span className="swatch structure" /></button>
-            <button className="tool-button" data-color="#d5a843" aria-label="Points of interest" title="Points of interest"><span className="swatch gold" /></button>
-            <span className="tool-divider" />
-            <button className="tool-button eraser" id="eraser" aria-label="Eraser" title="Eraser">⌫</button>
-            <button className="tool-button clear-sketch" id="clear-sketch" aria-label="Clear sketch" title="Clear sketch">Clear</button>
+          <div className="image-tools">
+            <input className="image-upload" id="reference-image-input" type="file" accept="image/*" aria-label="Choose a reference image" />
+            <button className="tool-button clear-image" id="clear-reference-image" type="button" disabled>Remove</button>
           </div>
-          <div className="sketch-wrap">
-            <canvas id="sketch" width="900" height="600" aria-label="Draw your terrain layout" />
-            <span className="sketch-caption">DRAW ROADS, RIVERS, WALLS &amp; LANDMARKS</span>
+          <div className="reference-image-wrap">
+            <img id="reference-image-preview" alt="Selected terrain reference" hidden />
+            <span className="image-placeholder" id="image-placeholder">Choose an image to guide your terrain</span>
           </div>
 
           <button className="generate-button" id="generate"><span>✦</span> Generate terrain <kbd>↵</kbd></button>
@@ -65,7 +60,7 @@ export default function Home() {
 
           <section className="cloud-panel" aria-labelledby="cloud-title">
             <div className="cloud-heading">
-              <div><div className="eyebrow">OPTIONAL SYNC</div><h2 id="cloud-title">Supabase cloud</h2></div>
+              <div><div className="eyebrow">DATABASE + STORAGE</div><h2 id="cloud-title">Supabase cloud</h2></div>
               <span className="cloud-indicator" id="cloud-indicator">LOCAL</span>
             </div>
             <p className="cloud-copy" id="cloud-copy">Maps stay in this browser unless you connect a Supabase project.</p>
