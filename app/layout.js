@@ -1,3 +1,4 @@
+import { SpeedInsights } from '@vercel/speed-insights/next';
 import "../styles.css";
 import { connection } from "next/server";
 
@@ -54,6 +55,8 @@ export default async function RootLayout({ children }) {
             </main>
           )
           : children}
+
+          <SpeedInsights />
       </body>
     </html>
   );
