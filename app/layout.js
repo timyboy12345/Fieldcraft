@@ -2,7 +2,7 @@ import "../styles.css";
 
 export const metadata = {
   title: "Fieldcraft — Tabletop Terrain Studio",
-  description: "An offline-first terrain maker for tabletop RPG sessions.",
+  description: "A private tabletop terrain studio with Supabase sign-in and cloud saves.",
   icons: {
     icon: "/favicon.svg",
   },

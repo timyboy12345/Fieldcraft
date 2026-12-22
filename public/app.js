@@ -517,8 +517,12 @@ async function initializeCloud() {
   document.querySelector("#save-map").title = "Save terrain to your Supabase account";
   setCloudStatus("Connecting to Supabase…");
   try {
-    const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
-    supabaseClient = createClient(cloudConfig.url, cloudConfig.anonKey);
+    supabaseClient = window.FIELDCRAFT_SUPABASE_CLIENT;
+    if (!supabaseClient) {
+      const { connectFieldcraftSupabase } = await import("/supabase-browser.js");
+      supabaseClient = await connectFieldcraftSupabase();
+      window.FIELDCRAFT_SUPABASE_CLIENT = supabaseClient;
+    }
     const { data, error } = await supabaseClient.auth.getSession();
     if (error) throw error;
     cloudUser = data.session?.user || null;
