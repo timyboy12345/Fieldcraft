@@ -2,17 +2,20 @@ const WIDTH = 1200;
 const HEIGHT = 800;
 const terrainCanvas = document.querySelector("#terrain");
 const terrainCtx = terrainCanvas.getContext("2d");
-const sketch = document.querySelector("#sketch");
-const sketchCtx = sketch.getContext("2d");
 const promptField = document.querySelector("#prompt");
 const title = document.querySelector("#map-title");
 const toast = document.querySelector("#toast");
 const DB_NAME = "fieldcraft-terrain";
 const CLOUD_BUCKET = "fieldcraft-maps";
 const cloudConfig = window.FIELDCRAFT_SUPABASE_CONFIG || {};
-let brushColor = "#24352c";
-let drawing = false;
-let erasing = false;
+const cloudConfigured = Boolean(cloudConfig.url && cloudConfig.publishableKey);
+const referenceImageInput = document.querySelector("#reference-image-input");
+const referenceImagePreview = document.querySelector("#reference-image-preview");
+const imagePlaceholder = document.querySelector("#image-placeholder");
+const clearReferenceImageButton = document.querySelector("#clear-reference-image");
+let referenceImage = null;
+let referenceImageUrl = null;
+let referenceImageLoadId = 0;
 let generated = false;
 let supabaseClient = null;
 let cloudUser = null;
@@ -113,7 +116,15 @@ function drawTerrain(text) {
 
   drawPath(random);
   drawGrid();
-  ctx.drawImage(sketch, 0, 0, WIDTH, HEIGHT);
+  if (referenceImage) {
+    const scale = Math.min(WIDTH / referenceImage.width, HEIGHT / referenceImage.height);
+    const imageWidth = referenceImage.width * scale;
+    const imageHeight = referenceImage.height * scale;
+    ctx.save();
+    ctx.globalAlpha = .65;
+    ctx.drawImage(referenceImage, (WIDTH - imageWidth) / 2, (HEIGHT - imageHeight) / 2, imageWidth, imageHeight);
+    ctx.restore();
+  }
   drawBorder();
 
   const customTitle = text.trim().split(/\s+/).slice(0, 5).join(" ");
@@ -346,56 +357,49 @@ function drawBorder() {
   ctx.restore();
 }
 
-function pointerPosition(event) {
-  const rect = sketch.getBoundingClientRect();
-  return {
-    x: (event.clientX - rect.left) * sketch.width / rect.width,
-    y: (event.clientY - rect.top) * sketch.height / rect.height,
+referenceImageInput.addEventListener("change", () => {
+  const file = referenceImageInput.files?.[0];
+  if (!file) return;
+  const loadId = ++referenceImageLoadId;
+  if (!file.type.startsWith("image/")) {
+    showToast("Choose a valid image file");
+    referenceImageInput.value = "";
+    return;
+  }
+
+  const imageUrl = URL.createObjectURL(file);
+  const image = new Image();
+  image.onload = () => {
+    if (loadId !== referenceImageLoadId) {
+      URL.revokeObjectURL(imageUrl);
+      return;
+    }
+    if (referenceImageUrl) URL.revokeObjectURL(referenceImageUrl);
+    referenceImage = image;
+    referenceImageUrl = imageUrl;
+    referenceImagePreview.src = imageUrl;
+    referenceImagePreview.hidden = false;
+    imagePlaceholder.hidden = true;
+    clearReferenceImageButton.disabled = false;
   };
-}
-
-sketch.addEventListener("pointerdown", (event) => {
-  drawing = true;
-  sketch.setPointerCapture(event.pointerId);
-  const point = pointerPosition(event);
-  sketchCtx.beginPath();
-  sketchCtx.moveTo(point.x, point.y);
-  sketchCtx.lineCap = "round";
-  sketchCtx.lineJoin = "round";
-  sketchCtx.lineWidth = erasing ? 45 : 15;
-  sketchCtx.strokeStyle = erasing ? "#e5e3cf" : brushColor;
-  sketchCtx.fillStyle = sketchCtx.strokeStyle;
-  sketchCtx.beginPath();
-  sketchCtx.arc(point.x, point.y, sketchCtx.lineWidth / 2, 0, Math.PI * 2);
-  sketchCtx.fill();
-  sketchCtx.beginPath();
-  sketchCtx.moveTo(point.x, point.y);
+  image.onerror = () => {
+    URL.revokeObjectURL(imageUrl);
+    if (loadId !== referenceImageLoadId) return;
+    showToast("Could not load this image");
+    referenceImageInput.value = "";
+  };
+  image.src = imageUrl;
 });
-sketch.addEventListener("pointermove", (event) => {
-  if (!drawing) return;
-  const point = pointerPosition(event);
-  sketchCtx.lineTo(point.x, point.y);
-  sketchCtx.stroke();
-});
-for (const eventName of ["pointerup", "pointercancel", "lostpointercapture"]) {
-  sketch.addEventListener(eventName, () => { drawing = false; });
-}
-
-document.querySelectorAll(".tool-button[data-color]").forEach((button) => {
-  button.addEventListener("click", () => {
-    brushColor = button.dataset.color;
-    erasing = false;
-    document.querySelector("#eraser").classList.remove("active");
-    document.querySelectorAll(".tool-button[data-color]").forEach((item) => item.classList.toggle("active", item === button));
-  });
-});
-document.querySelector("#eraser").addEventListener("click", (event) => {
-  erasing = !erasing;
-  event.currentTarget.classList.toggle("active", erasing);
-  document.querySelectorAll(".tool-button[data-color]").forEach((button) => button.classList.remove("active"));
-});
-document.querySelector("#clear-sketch").addEventListener("click", () => {
-  sketchCtx.clearRect(0, 0, sketch.width, sketch.height);
+clearReferenceImageButton.addEventListener("click", () => {
+  referenceImageLoadId++;
+  if (referenceImageUrl) URL.revokeObjectURL(referenceImageUrl);
+  referenceImage = null;
+  referenceImageUrl = null;
+  referenceImagePreview.removeAttribute("src");
+  referenceImagePreview.hidden = true;
+  imagePlaceholder.hidden = false;
+  referenceImageInput.value = "";
+  clearReferenceImageButton.disabled = true;
 });
 
 function openDatabase() {
@@ -478,40 +482,47 @@ function setCloudStatus(message, isError = false) {
 }
 
 function updateCloudInterface() {
-  const configured = Boolean(supabaseClient);
   const connected = Boolean(cloudUser);
+  document.querySelector("#save-map").title = cloudConfigured
+    ? "Save terrain to your Supabase account"
+    : "Save terrain on this device";
   document.querySelector("#workspace-mode").textContent = connected ? "SUPABASE CLOUD" : "LOCAL WORKSPACE";
   document.querySelector("#privacy-note").innerHTML = connected
-    ? '<span aria-hidden="true">▣</span> Generated here. Saved maps sync to your private Supabase account.'
+    ? '<span aria-hidden="true">▣</span> Saved maps and images sync to your private Supabase account.'
     : '<span aria-hidden="true">▣</span> Generated here. Maps stay local unless you sign in.';
-  document.querySelector("#cloud-indicator").textContent = connected ? "CONNECTED" : configured ? "READY" : "LOCAL";
+  document.querySelector("#cloud-indicator").textContent = connected ? "CONNECTED" : cloudConfigured ? "READY" : "LOCAL";
   document.querySelector("#cloud-indicator").classList.toggle("connected", connected);
-  document.querySelector("#cloud-credentials").hidden = !configured || connected;
+  document.querySelector("#cloud-credentials").hidden = !cloudConfigured || connected;
   document.querySelector("#cloud-account").hidden = !connected;
   document.querySelector("#cloud-user-email").textContent = cloudUser?.email || "Signed in";
   document.querySelector("#cloud-copy").textContent = connected
-    ? "New saves sync to Supabase and stay cached on this device."
-    : configured
-      ? "Sign in to sync your private maps across devices."
-      : "Maps stay in this browser. Configure Supabase to enable cloud sync.";
-  if (!configured) {
-    setCloudStatus("Add your project URL and publishable key to supabase-config.js.");
+    ? "Supabase stores your maps and images; this device keeps a local copy."
+    : cloudConfigured
+      ? "Sign in to save maps and images to your private Supabase account."
+      : "Maps stay in this browser. Configure Supabase to enable cloud storage.";
+  if (!cloudConfigured) {
+    setCloudStatus("Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, and SUPABASE_SECRET_KEY in your environment.");
   } else if (connected) {
-    setCloudStatus("Cloud sync is on. Local maps remain available on this browser.");
+    setCloudStatus("Supabase database and image storage are connected.");
   } else {
-    setCloudStatus("Sign in or create an account to use private cloud storage.");
+    setCloudStatus("Sign in or create an account to save maps to Supabase.");
   }
 }
 
 async function initializeCloud() {
-  if (!cloudConfig.url || !cloudConfig.anonKey) {
+  if (!cloudConfigured) {
     updateCloudInterface();
     return;
   }
+  document.querySelector("#save-map").title = "Save terrain to your Supabase account";
   setCloudStatus("Connecting to Supabase…");
   try {
-    const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
-    supabaseClient = createClient(cloudConfig.url, cloudConfig.anonKey);
+    supabaseClient = window.FIELDCRAFT_SUPABASE_CLIENT;
+    if (!supabaseClient) {
+      const { connectFieldcraftSupabase } = await import("/supabase-browser.js");
+      supabaseClient = await connectFieldcraftSupabase();
+      window.FIELDCRAFT_SUPABASE_CLIENT = supabaseClient;
+    }
     const { data, error } = await supabaseClient.auth.getSession();
     if (error) throw error;
     cloudUser = data.session?.user || null;
@@ -524,7 +535,7 @@ async function initializeCloud() {
     await refreshLibrary();
   } catch (error) {
     console.error("Could not initialize Supabase", error);
-    setCloudStatus("Could not connect to Supabase. Local saves still work.", true);
+    setCloudStatus("Supabase is unavailable. Check your connection before saving.", true);
   }
 }
 
@@ -645,6 +656,17 @@ promptField.addEventListener("keydown", (event) => {
 });
 document.querySelector("#save-map").addEventListener("click", async () => {
   if (!generated) { showToast("Generate a terrain before saving"); return; }
+  if (cloudConfigured && !supabaseClient) {
+    setCloudStatus("Supabase is unavailable. Check your connection and try again.", true);
+    showToast("Could not connect to Supabase");
+    return;
+  }
+  if (cloudConfigured && !cloudUser) {
+    setCloudStatus("Sign in to save maps to your Supabase account.", true);
+    document.querySelector("#cloud-email").focus();
+    showToast("Sign in to save to Supabase");
+    return;
+  }
   const image = terrainCanvas.toDataURL("image/png");
   try {
     const map = {
@@ -653,25 +675,34 @@ document.querySelector("#save-map").addEventListener("click", async () => {
       image,
       createdAt: Date.now(),
     };
-    await withMapStore("readwrite", (store) => store.put(map));
     if (cloudUser) {
       const imageBlob = await new Promise((resolve) => terrainCanvas.toBlob(resolve, "image/png"));
       if (!imageBlob) throw new Error("Could not encode map image for cloud storage");
       try {
         await saveMapToCloud(map, imageBlob);
       } catch (error) {
-        console.error("Map saved locally, but Supabase sync failed", error);
-        setCloudStatus(`Saved locally; cloud sync failed: ${error.message}`, true);
-        await refreshLibrary();
-        showToast("Saved locally; cloud sync failed");
+        console.error("Could not save terrain to Supabase", error);
+        setCloudStatus(`Could not save to Supabase: ${error.message}`, true);
+        showToast("Could not save to Supabase");
         return;
       }
     }
+    try {
+      await withMapStore("readwrite", (store) => store.put(map));
+    } catch (error) {
+      if (!cloudUser) throw error;
+      console.error("Map saved to Supabase, but could not cache it on this device", error);
+      setCloudStatus("Saved to Supabase, but could not cache a local copy.", true);
+      showToast("Saved to Supabase");
+      await refreshLibrary();
+      return;
+    }
     await refreshLibrary();
-    showToast(cloudUser ? "Saved locally and synced to Supabase" : "Terrain saved on this device");
+    showToast(cloudUser ? "Saved to Supabase and this device" : "Terrain saved on this device");
   } catch (error) {
     console.error("Could not save terrain", error);
-    showToast("Could not save terrain");
+    if (cloudUser) setCloudStatus(`Could not save to Supabase: ${error.message}`, true);
+    showToast(cloudUser ? "Could not save to Supabase" : "Could not save terrain");
   }
 });
 document.querySelector("#download-map").addEventListener("click", () => {

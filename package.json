@@ -4,8 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "start": "npx serve out"
+    "build": "next build"
   },
   "dependencies": {
     "@vercel/speed-insights": "^2.1.1",

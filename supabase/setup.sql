@@ -27,8 +27,7 @@ create policy "Users can delete their terrain maps"
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values
-  ('fieldcraft-maps', 'fieldcraft-maps', false, 20971520, array['image/png']),
-  ('fieldcraft-site', 'fieldcraft-site', true, 10485760, null)
+  ('fieldcraft-maps', 'fieldcraft-maps', false, 20971520, array['image/png'])
 on conflict (id) do update
 set public = excluded.public,
     file_size_limit = excluded.file_size_limit,
@@ -57,8 +56,3 @@ create policy "Users can delete their map images"
     bucket_id = 'fieldcraft-maps'
     and (storage.foldername(name))[1] = (select auth.uid()::text)
   );
-
-drop policy if exists "Fieldcraft site files are public" on storage.objects;
-create policy "Fieldcraft site files are public"
-  on storage.objects for select to anon, authenticated
-  using (bucket_id = 'fieldcraft-site');

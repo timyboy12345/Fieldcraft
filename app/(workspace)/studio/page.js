@@ -1,26 +1,69 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
-export default function Home() {
-  const scriptsStarted = useRef(false);
+export default function Studio() {
+  const [access, setAccess] = useState({ status: "checking", error: "" });
+  const appScriptStarted = useRef(false);
 
   useEffect(() => {
-    if (scriptsStarted.current) return;
-    scriptsStarted.current = true;
+    window.FIELDCRAFT_SUPABASE_CONFIG = {
+      url: process.env.NEXT_PUBLIC_SUPABASE_URL || "",
+      publishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "",
+    };
+
+    const handleAccess = (event) => {
+      if (event.detail.error) {
+        setAccess({ status: "error", error: event.detail.error });
+      } else if (event.detail.authenticated) {
+        setAccess({ status: "authorized", error: "" });
+      } else {
+        window.location.replace("/");
+      }
+    };
+    window.addEventListener("fieldcraft-session", handleAccess);
+
+    const gateScript = document.createElement("script");
+    gateScript.src = "/studio-gate.js";
+    gateScript.onerror = () => setAccess({
+      status: "error",
+      error: "Could not load the Supabase session check. Refresh the page to try again.",
+    });
+    document.body.append(gateScript);
+
+    return () => window.removeEventListener("fieldcraft-session", handleAccess);
+  }, []);
+
+  useEffect(() => {
+    if (access.status !== "authorized" || appScriptStarted.current) return;
+    appScriptStarted.current = true;
 
     const appScript = document.createElement("script");
     appScript.src = "/app.js";
-    appScript.async = false;
-    appScript.onerror = () => console.error("Could not load the Fieldcraft app.");
+    appScript.onerror = () => setAccess({
+      status: "error",
+      error: "Could not load the terrain studio. Refresh the page to try again.",
+    });
+    document.body.append(appScript);
+  }, [access.status]);
 
-    const configScript = document.createElement("script");
-    configScript.src = "/supabase-config.js";
-    configScript.async = false;
-    configScript.onload = () => document.body.append(appScript);
-    configScript.onerror = () => console.error("Could not load the Supabase configuration.");
-    document.body.append(configScript);
-  }, []);
+  if (access.status !== "authorized") {
+    return (
+      <main className="auth-shell">
+        <section className="auth-card" aria-labelledby="gate-title">
+          <a className="brand auth-brand" href="/" aria-label="Fieldcraft home">
+            <span className="brand-mark" aria-hidden="true">✳</span>
+            <span>FIELDCRAFT<span className="brand-sub">TABLETOP TERRAIN STUDIO</span></span>
+          </a>
+          <h1 id="gate-title">{access.status === "error" ? "Studio unavailable" : "Checking your session…"}</h1>
+          {access.error
+            ? <p className="auth-status error" role="alert">{access.error}</p>
+            : <p className="auth-status" role="status">Verifying your Supabase account before opening the studio.</p>}
+          {access.status === "error" && <a className="auth-link" href="/">Return to sign in</a>}
+        </section>
+      </main>
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -36,28 +79,23 @@ export default function Home() {
         <aside className="sidebar">
           <div className="eyebrow">YOUR BATTLEFIELD</div>
           <h1>Shape a world.</h1>
-          <p className="intro">Describe the place your party is headed. Add a sketch to guide the layout.</p>
+          <p className="intro">Describe the place your party is headed. Add an image to guide the layout.</p>
 
           <label className="field-label" htmlFor="prompt">TERRAIN DESCRIPTION</label>
           <textarea id="prompt" maxLength={240} placeholder="An ancient forest clearing with a winding stream and a ruined watchtower…" />
           <div className="prompt-hint"><span>Try “snowy mountain pass” or “lava cavern”</span><span id="char-count">0 / 240</span></div>
 
           <div className="section-heading">
-            <span className="field-label">SKETCH THE LAYOUT</span>
+            <span className="field-label">IMAGE REFERENCE</span>
             <span className="optional">OPTIONAL</span>
           </div>
-          <div className="sketch-tools" role="toolbar" aria-label="Sketch tools">
-            <button className="tool-button active" data-color="#24352c" aria-label="Dark ink" title="Dark ink"><span className="swatch ink" /></button>
-            <button className="tool-button" data-color="#3286a0" aria-label="Water" title="Water"><span className="swatch water" /></button>
-            <button className="tool-button" data-color="#a34d40" aria-label="Structures" title="Structures"><span className="swatch structure" /></button>
-            <button className="tool-button" data-color="#d5a843" aria-label="Points of interest" title="Points of interest"><span className="swatch gold" /></button>
-            <span className="tool-divider" />
-            <button className="tool-button eraser" id="eraser" aria-label="Eraser" title="Eraser">⌫</button>
-            <button className="tool-button clear-sketch" id="clear-sketch" aria-label="Clear sketch" title="Clear sketch">Clear</button>
+          <div className="image-tools">
+            <input className="image-upload" id="reference-image-input" type="file" accept="image/*" aria-label="Choose a reference image" />
+            <button className="tool-button clear-image" id="clear-reference-image" type="button" disabled>Remove</button>
           </div>
-          <div className="sketch-wrap">
-            <canvas id="sketch" width="900" height="600" aria-label="Draw your terrain layout" />
-            <span className="sketch-caption">DRAW ROADS, RIVERS, WALLS &amp; LANDMARKS</span>
+          <div className="reference-image-wrap">
+            <img id="reference-image-preview" alt="Selected terrain reference" hidden />
+            <span className="image-placeholder" id="image-placeholder">Choose an image to guide your terrain</span>
           </div>
 
           <button className="generate-button" id="generate"><span>✦</span> Generate terrain <kbd>↵</kbd></button>
@@ -65,7 +103,7 @@ export default function Home() {
 
           <section className="cloud-panel" aria-labelledby="cloud-title">
             <div className="cloud-heading">
-              <div><div className="eyebrow">OPTIONAL SYNC</div><h2 id="cloud-title">Supabase cloud</h2></div>
+              <div><div className="eyebrow">DATABASE + STORAGE</div><h2 id="cloud-title">Supabase cloud</h2></div>
               <span className="cloud-indicator" id="cloud-indicator">LOCAL</span>
             </div>
             <p className="cloud-copy" id="cloud-copy">Maps stay in this browser unless you connect a Supabase project.</p>
