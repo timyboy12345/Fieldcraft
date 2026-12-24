@@ -44,7 +44,8 @@ export default function CreateMapPage() {
 
         } catch (error) {
             console.error(error);
-            alert(error.message || "Something went wrong while generating your map.");
+            // alert(error.message || "Something went wrong while generating your map.");
+            alert(error || "Something went wrong while generating your map.");
         } finally {
             setCreatingMap(false);
         }
