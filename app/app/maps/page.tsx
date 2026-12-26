@@ -6,7 +6,7 @@ import {MapStyle, mapStyles} from "@/src/config/mapStyles";
 export default function CreateMapPage() {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const [name, setName] = useState("");
-    const [description, setDescription] = useState("");
+    const [description, setDescription] = useState("A castle with multiple open rooms and a large moat");
     const [selectedStyle, setSelectedStyle] = useState<null | MapStyle>(null);
     const [creatingMap, setCreatingMap] = useState(false);
     const [generatedMap, setGeneratedMap] = useState(null);
@@ -53,8 +53,8 @@ export default function CreateMapPage() {
 
     return (
         <div className="flex-1 w-full flex flex-col gap-12">
-            <div className='grid grid-cols-3 -my-5'>
-                <div className='flex flex-col border-r gap-4 pr-4 border-r-marshland-300 py-6 h-full'>
+            <div className='grid lg:grid-cols-3 lg:-my-5'>
+                <div className='flex flex-col gap-4 lg:pr-4 lg:border-r lg:border-r-marshland-300 lg:py-6'>
                     <div>
                         <h1 className='text-3xl font-bold mb-2 font-serif'>Shape a world.</h1>
 
@@ -108,7 +108,7 @@ export default function CreateMapPage() {
                         <span>✦</span> Generate map
                     </button>
                 </div>
-                <div className='col-span-2 py-6 px-4'>
+                <div className='col-span-2 py-6 lg:px-4'>
                     <h1 className='text-xl font-bold mb-2 font-serif'>
                         Your map
                     </h1>

@@ -12,7 +12,7 @@ export default function ProtectedLayout({
         <main className="min-h-screen flex flex-col items-center text-gray-100 bg-marshland-900">
             <div className="flex-1 w-full flex flex-col items-center">
                 <nav className="w-full border-b border-b-marshland-300">
-                    <div className='max-w-7xl px-4 gap-4 flex items-center h-16 mx-auto'>
+                    <div className='max-w-7xl px-4 gap-4 flex flex-col lg:flex-row items-center lg:h-16 mx-auto'>
                         <div className="font-bold">Fieldcraft</div>
 
                         <div className='flex flex-row gap-2'>
